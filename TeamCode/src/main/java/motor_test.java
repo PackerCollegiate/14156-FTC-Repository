@@ -80,10 +80,10 @@ public class motor_test extends OpMode {
 
         // This uses RUN_USING_ENCODER to be more accurate.   If you don't have the encoder
         // wires, you should remove these
-        frontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        backRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+//        frontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+//        frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+//        backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+//        backRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         imu = hardwareMap.get(IMU.class, "imu");
         // This needs to be changed to match the orientation on your robot
@@ -111,20 +111,20 @@ public class motor_test extends OpMode {
         }
 
         telemetry.addLine("Test B, X, Y, D-Down");
-        if (gamepad1.b) {
-            telemetry.addLine("B");
+        if (gamepad1.dpad_down) {
+            telemetry.addLine("Front Left Drive");
             frontLeftDrive.setPower(1);
         }
-        if (gamepad1.x) {
-            telemetry.addLine("X");
+        if (gamepad1.dpad_up) {
+            telemetry.addLine("Front Right Drive");
             frontRightDrive.setPower(1);
         }
-        if (gamepad1.y) {
-            telemetry.addLine("Y");
+        if (gamepad1.dpad_left) {
+            telemetry.addLine("Back Left Drive");
             backLeftDrive.setPower(1);
         }
-        if (gamepad1.dpad_down) {
-            telemetry.addLine("D-Down");
+        if (gamepad1.dpad_right) {
+            telemetry.addLine("Back Right Drive");
             backRightDrive.setPower(1);
         }
 
