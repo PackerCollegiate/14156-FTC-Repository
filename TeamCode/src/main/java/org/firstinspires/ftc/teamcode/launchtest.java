@@ -8,20 +8,9 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.util.ElapsedTime;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-import org.firstinspires.ftc.vision.VisionPortal;
-import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
-import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
-import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
-
-import java.util.List;
 
 @TeleOp(name="TeleOp Main", group="Linear OpMode")
 public class launchtest extends LinearOpMode {
-    private static final boolean USE_WEBCAM = true;
-    private AprilTagProcessor aprilTag;
-    private VisionPortal visionPortal;
     private ElapsedTime runtime = new ElapsedTime();
     private DcMotorEx launchMotor = null;
     private DcMotorEx frontLeftDrive = null;
@@ -31,8 +20,8 @@ public class launchtest extends LinearOpMode {
     private DcMotorEx frontIntake = null;
     private Servo servoGate = null;
     private CRServo servoIntake = null;
-    private DcMotorEx leftExtension = null;
-    private DcMotorEx rightExtension = null;
+    //    private DcMotorEx leftExtension = null;
+//    private DcMotorEx rightExtension = null;
     private double rpmTarget = 0;
     private double kP = 0.006;//how fast, acceleration
     private double kD = 0.00002;//slow down before gets there
@@ -43,7 +32,7 @@ public class launchtest extends LinearOpMode {
     private boolean SpoolOn = false;
     private boolean SlideState = false;
     private boolean lastSlide = false;
-    private double aimingKp = 0.02; //Coefficient for autoAlign, can be modified
+    private double aimingKp = 0.02; //Coefficient for autoAlign, can be modified (used again once Limelight is added)
     private enum IntakeState {
         idle,
         firstBall,
@@ -57,11 +46,15 @@ public class launchtest extends LinearOpMode {
     private double recoverTime = 1.0; //Servo rest time, can be modified
     private double idleRPM = 1500; //idleRPM setting, can be modified
 
+    // TEMPORARY: with no camera, the launcher uses this fixed speed.
+    // Tune it by test shots from your usual shooting spot.
+    // The Limelight will replace this with distance-based RPM later.
+    private double fixedRPM = 2800;
+
 
     @Override
     public void runOpMode() {
 
-        initAprilTag();
         launchMotor = hardwareMap.get(DcMotorEx.class, "launch_motor");
         frontLeftDrive = hardwareMap.get(DcMotorEx.class, "front_left_drive");
         backLeftDrive = hardwareMap.get(DcMotorEx.class, "back_left_drive");
@@ -72,8 +65,10 @@ public class launchtest extends LinearOpMode {
         servoGate = hardwareMap.get(Servo.class, "servo_gate");
         servoGate.setPosition(0.86);
 
-        leftExtension = hardwareMap.get(DcMotorEx.class, "left_extension");
-        rightExtension = hardwareMap.get(DcMotorEx.class, "right_extension");
+        // Extensions are not used anywhere yet, so they are turned off here.
+        // If they are in your configuration and you need them, remove the // marks.
+//        leftExtension = hardwareMap.get(DcMotorEx.class, "left_extension");
+//        rightExtension = hardwareMap.get(DcMotorEx.class, "right_extension");
 
         frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
         backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
@@ -111,25 +106,14 @@ public class launchtest extends LinearOpMode {
 
         while (opModeIsActive()) {
 
-            // Camera Reading
             double now = runtime.seconds();
             double dt = now - lastTime;
             lastTime = now;
-            double distance;
-            double elevation;
-            double flatdistance;
             triggerPress = gamepad1.right_trigger;
-            List<AprilTagDetection> currentDetections = aprilTag.getDetections();
-            telemetryAprilTag();
-            for (AprilTagDetection detection : currentDetections) {
-                if (detection != null){
-                    distance = currentDetections.get(0).ftcPose.range;
-                    elevation = currentDetections.get(0).ftcPose.elevation;
-                    flatdistance = (distance * (Math.cos(Math.toRadians(elevation)))+3.5);
-                    rpmTarget = distanceToRPM(flatdistance);
-                    telemetry.addData("Distance (in)", "%.1f", flatdistance);
-                }
-            }
+
+            // LIMELIGHT GOES HERE LATER: it will set rpmTarget from distance.
+            // For now, use the fixed speed.
+            rpmTarget = fixedRPM;
 
 
             // Driving Control
@@ -138,16 +122,7 @@ public class launchtest extends LinearOpMode {
             double lateral =  gamepad1.left_stick_x * 0.85;
             double yaw     =  gamepad1.right_stick_x * 0.6;
 
-            // Auto-Alignment
-            if (triggerPress > 0.8 && !currentDetections.isEmpty()) {
-                AprilTagDetection detection = currentDetections.get(0);
-                double bearing = detection.ftcPose.bearing;
-
-                if (Math.abs(bearing) > 1.0) {
-                    double correction = -bearing * aimingKp;
-                    yaw += correction;
-                }
-            }
+            // Auto-Alignment: removed with the webcam. LIMELIGHT GOES HERE LATER.
 
             double frontLeftPower  = axial + lateral + yaw;
             double frontRightPower = axial - lateral - yaw;
@@ -163,6 +138,18 @@ public class launchtest extends LinearOpMode {
                 frontRightPower /= max;
                 backLeftPower   /= max;
                 backRightPower  /= max;
+            }
+
+            // WHEEL TEST (GAMEPAD 2, robot on blocks): hold a button to spin ONE wheel slowly.
+            // X = front left, Y = front right, A = back left, B = back right.
+            // Uses gamepad 2 so it can't clash with the driver's buttons on gamepad 1.
+            if (gamepad2.x || gamepad2.y || gamepad2.a || gamepad2.b) {
+                double testPower = 0.3;
+                frontLeftPower  = gamepad2.x ? testPower : 0;
+                frontRightPower = gamepad2.y ? testPower : 0;
+                backLeftPower   = gamepad2.a ? testPower : 0;
+                backRightPower  = gamepad2.b ? testPower : 0;
+                telemetry.addData("WHEEL TEST", "X=FL  Y=FR  A=BL  B=BR");
             }
 
             frontLeftDrive.setPower(frontLeftPower);
@@ -294,51 +281,6 @@ public class launchtest extends LinearOpMode {
         }
     }
 
-    private void initAprilTag() {
-        aprilTag = new AprilTagProcessor.Builder()
-                .setTagFamily(AprilTagProcessor.TagFamily.TAG_36h11)
-                .setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
-//                .setTagSize(0.1524) // meters (6 inches)
-                .build();
-
-
-        VisionPortal.Builder builder = new VisionPortal.Builder();
-
-        if (USE_WEBCAM) {
-            builder.setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"));
-        } else {
-            builder.setCamera(BuiltinCameraDirection.BACK);
-        }
-
-        builder.enableLiveView(true);
-
-        builder.setStreamFormat(VisionPortal.StreamFormat.YUY2);
-
-        builder.setAutoStopLiveView(false);
-
-        builder.addProcessor(aprilTag);
-
-        visionPortal = builder.build();
-
-    }
-    private void telemetryAprilTag() {
-
-        List<AprilTagDetection> currentDetections = aprilTag.getDetections();
-        telemetry.addData("# AprilTags Detected", currentDetections.size());
-
-        // Step through the list of detections and display info for each one.
-        for (AprilTagDetection detection : currentDetections) {
-            try {
-                if (detection != null) {
-                    telemetry.addLine(String.format("RBE %6.1f %6.1f %6.1f  (inch, deg, deg)", detection.ftcPose.range, detection.ftcPose.bearing, detection.ftcPose.elevation));
-                    telemetry.addLine(String.format("XYH %6.1f %6.1f %6.1f ", detection.robotPose.getPosition().x, detection.robotPose.getPosition().y, (currentDetections.get(0).robotPose.getOrientation().getYaw()+630)%360-180));
-                }
-            } catch (Exception e) {
-                telemetry.addLine(String.format("Error"));
-
-            }
-        }   // end for() loop
-    }
     private double distanceToRPM(double d) {
         return (10.63 * d) + 2197;
     }
