@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -9,7 +10,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-@TeleOp(name="TeleOp Main", group="Linear OpMode")
+@TeleOp(name="Drive Test", group="Linear OpMode")
+@Disabled
 public class launchtest extends LinearOpMode {
     private ElapsedTime runtime = new ElapsedTime();
     private DcMotorEx launchMotor = null;
@@ -55,15 +57,15 @@ public class launchtest extends LinearOpMode {
     @Override
     public void runOpMode() {
 
-        launchMotor = hardwareMap.get(DcMotorEx.class, "launch_motor");
+//        launchMotor = hardwareMap.get(DcMotorEx.class, "launch_motor");
         frontLeftDrive = hardwareMap.get(DcMotorEx.class, "front_left_drive");
         backLeftDrive = hardwareMap.get(DcMotorEx.class, "back_left_drive");
         frontRightDrive = hardwareMap.get(DcMotorEx.class, "front_right_drive");
         backRightDrive = hardwareMap.get(DcMotorEx.class, "back_right_drive");
-        frontIntake = hardwareMap.get(DcMotorEx.class, "front_intake");
-        servoIntake = hardwareMap.get(CRServo.class, "servo_intake");
-        servoGate = hardwareMap.get(Servo.class, "servo_gate");
-        servoGate.setPosition(0.86);
+//        frontIntake = hardwareMap.get(DcMotorEx.class, "front_intake");
+//        servoIntake = hardwareMap.get(CRServo.class, "servo_intake");
+//        servoGate = hardwareMap.get(Servo.class, "servo_gate");
+//        servoGate.setPosition(0.86);
 
         // Extensions are not used anywhere yet, so they are turned off here.
         // If they are in your configuration and you need them, remove the // marks.
@@ -74,9 +76,9 @@ public class launchtest extends LinearOpMode {
         backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
         frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
         backRightDrive.setDirection(DcMotor.Direction.FORWARD);
-        launchMotor.setDirection(DcMotor.Direction.FORWARD);
-        launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        frontIntake.setDirection(DcMotor.Direction.REVERSE);
+//        launchMotor.setDirection(DcMotor.Direction.FORWARD);
+//        launchMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+//        frontIntake.setDirection(DcMotor.Direction.REVERSE);
 
 //        leftExtension.setDirection(DcMotor.Direction.REVERSE); //check
 //        rightExtension.setDirection(DcMotor.Direction.FORWARD); //check
@@ -158,126 +160,126 @@ public class launchtest extends LinearOpMode {
             backRightDrive.setPower(backRightPower);
 
             // Mid-Stage Intake Variables
-            double IntakePower = gamepad1.left_trigger;
-            boolean Eject = gamepad1.left_bumper;
-            boolean SpoolUp = gamepad1.x;
-
-            boolean Slide = gamepad1.dpad_up;
-
-            // RPM Conversions
-            double velocityTarget = (rpmTarget / 60.0) * 28.0;
-            double actualVelocity = launchMotor.getVelocity();
-            double actualRPM = (actualVelocity * 60.0) / 28.0;
-
-            // Idle RPM Toggle Control
-            if (SpoolUp && !lastSpoolUp) {
-                SpoolOn = !SpoolOn;
-            }
-
-            // Extension Toggle Control
-            if (Slide && !lastSlide) {
-                SlideState = !SlideState;
-            }
-
-            // Launch Motor Control
-            if (triggerPress > 0.8) {
-                double power = updatePDF(velocityTarget, actualRPM, dt);
-                launchMotor.setPower(power);
-                telemetry.addData("Power", "%.1f", power);
-            } else if (SpoolOn) {
-                double idleTarget = (idleRPM / 60) * 28.0;
-                double power = updatePDF(idleTarget, actualRPM, dt);
-                launchMotor.setPower(power);
-                telemetry.addData("Power (idle)", "%.1f", power);
-            } else {
-                launchMotor.setPower(0);
-                previousError = 0;
-            }
-
-            telemetry.addData("RPM Target", "%.1f", rpmTarget);
-            telemetry.addData("RPM Actual", "%.1f", actualRPM);
+//            double IntakePower = gamepad1.left_trigger;
+//            boolean Eject = gamepad1.left_bumper;
+//            boolean SpoolUp = gamepad1.x;
+//
+//            boolean Slide = gamepad1.dpad_up;
+//
+//            // RPM Conversions
+//            double velocityTarget = (rpmTarget / 60.0) * 28.0;
+//            double actualVelocity = launchMotor.getVelocity();
+//            double actualRPM = (actualVelocity * 60.0) / 28.0;
+//
+//            // Idle RPM Toggle Control
+//            if (SpoolUp && !lastSpoolUp) {
+//                SpoolOn = !SpoolOn;
+//            }
+//
+//            // Extension Toggle Control
+//            if (Slide && !lastSlide) {
+//                SlideState = !SlideState;
+//            }
+//
+//            // Launch Motor Control
+//            if (triggerPress > 0.8) {
+//                double power = updatePDF(velocityTarget, actualRPM, dt);
+//                launchMotor.setPower(power);
+//                telemetry.addData("Power", "%.1f", power);
+//            } else if (SpoolOn) {
+//                double idleTarget = (idleRPM / 60) * 28.0;
+//                double power = updatePDF(idleTarget, actualRPM, dt);
+//                launchMotor.setPower(power);
+//                telemetry.addData("Power (idle)", "%.1f", power);
+//            } else {
+//                launchMotor.setPower(0);
+//                previousError = 0;
+//            }
+//
+//            telemetry.addData("RPM Target", "%.1f", rpmTarget);
+//            telemetry.addData("RPM Actual", "%.1f", actualRPM);
 
             //  Intake Control
-            if (IntakePower > 0.8) { // Might take this out
-                servoIntake.setPower(1.0);
-                frontIntake.setPower(1.0);
-                intakeState = intakeState.idle;
-            } else if (Eject) {
-                servoIntake.setPower(-1.0);
-                frontIntake.setPower(-1.0);
-                intakeState = intakeState.idle;
-            }
-            else if (triggerPress > 0.8) {
-                switch (intakeState) {
-                    case idle:
-                        if (actualRPM > 0.9 * rpmTarget) {
-                            // Start pushing first ball
-                            intakeState = intakeState.firstBall;
-                            ballTimer.reset();
-                            servoIntake.setPower(1.0);
-                            frontIntake.setPower(0.7);
-                            servoGate.setPosition(1); // Gate Up (0.38 for new gate)
-                        } else {
-                            servoIntake.setPower(0);
-                            frontIntake.setPower(0);
-                            servoGate.setPosition(0.86); // Gate Down
-                        }
-                        break;
-
-                    case firstBall:
-                        if (ballTimer.seconds() > pushTime) {
-                            // First ball pushed, wait for launcher recovery
-                            intakeState = intakeState.recovery;
-                            servoIntake.setPower(1);
-                            frontIntake.setPower(1);
-                            servoGate.setPosition(0.86); // Gate Down
-                            recoveryTimer.reset();
-                        }
-                        break;
-
-                    case recovery:
-                        if (actualRPM > 0.95 * rpmTarget //recovery point %
-//                                && recoveryTimer.seconds() > recoverTime
-                        ) {
-                            // Launcher back to speed, push second ball
-                            intakeState = intakeState.secondBall;
-                            ballTimer.reset();
-                        }
-                        break;
-
-                    case secondBall:
-                        servoIntake.setPower(1.0);
-                        frontIntake.setPower(0.7);
-                        servoGate.setPosition(1); // Gate Up (0.38 for new gate)
-                        //Gate Up
-                        if (ballTimer.seconds() > pushTime) {
-                            // Done, go back to idle
-                            intakeState = intakeState.idle;
-                            servoIntake.setPower(0);
-                            frontIntake.setPower(0);
-                            servoGate.setPosition(0.86); // Gate Down
-                        }
-                        break;
-                }
-                telemetry.addData("Intake State", intakeState.toString());
-            } else {
-                servoIntake.setPower(0);
-                frontIntake.setPower(0);
-                servoGate.setPosition(0.86);
-                intakeState = intakeState.idle;
-            }
+//            if (IntakePower > 0.8) { // Might take this out
+//                servoIntake.setPower(1.0);
+//                frontIntake.setPower(1.0);
+//                intakeState = intakeState.idle;
+//            } else if (Eject) {
+//                servoIntake.setPower(-1.0);
+//                frontIntake.setPower(-1.0);
+//                intakeState = intakeState.idle;
+//            }
+//            else if (triggerPress > 0.8) {
+//                switch (intakeState) {
+//                    case idle:
+//                        if (actualRPM > 0.9 * rpmTarget) {
+//                            // Start pushing first ball
+//                            intakeState = intakeState.firstBall;
+//                            ballTimer.reset();
+//                            servoIntake.setPower(1.0);
+//                            frontIntake.setPower(0.7);
+//                            servoGate.setPosition(1); // Gate Up (0.38 for new gate)
+//                        } else {
+//                            servoIntake.setPower(0);
+//                            frontIntake.setPower(0);
+//                            servoGate.setPosition(0.86); // Gate Down
+//                        }
+//                        break;
+//
+//                    case firstBall:
+//                        if (ballTimer.seconds() > pushTime) {
+//                            // First ball pushed, wait for launcher recovery
+//                            intakeState = intakeState.recovery;
+//                            servoIntake.setPower(1);
+//                            frontIntake.setPower(1);
+//                            servoGate.setPosition(0.86); // Gate Down
+//                            recoveryTimer.reset();
+//                        }
+//                        break;
+//
+//                    case recovery:
+//                        if (actualRPM > 0.95 * rpmTarget //recovery point %
+////                                && recoveryTimer.seconds() > recoverTime
+//                        ) {
+//                            // Launcher back to speed, push second ball
+//                            intakeState = intakeState.secondBall;
+//                            ballTimer.reset();
+//                        }
+//                        break;
+//
+//                    case secondBall:
+//                        servoIntake.setPower(1.0);
+//                        frontIntake.setPower(0.7);
+//                        servoGate.setPosition(1); // Gate Up (0.38 for new gate)
+//                        //Gate Up
+//                        if (ballTimer.seconds() > pushTime) {
+//                            // Done, go back to idle
+//                            intakeState = intakeState.idle;
+//                            servoIntake.setPower(0);
+//                            frontIntake.setPower(0);
+//                            servoGate.setPosition(0.86); // Gate Down
+//                        }
+//                        break;
+//                }
+//                telemetry.addData("Intake State", intakeState.toString());
+//            } else {
+//                servoIntake.setPower(0);
+//                frontIntake.setPower(0);
+//                servoGate.setPosition(0.86);
+//                intakeState = intakeState.idle;
+//            }
 
             // Extension Control
 //            slidePos(SlideState ? 2000 : 0);
 //            syncSlides();
-
-            lastSpoolUp = SpoolUp;
-            lastSlide = Slide;
-
-            telemetry.addData("Servo Position", servoGate.getPosition());
-//            telemetry.addData("Slide Position", leftExtension.getCurrentPosition());
-//            telemetry.addData("Slide Position", rightExtension.getCurrentPosition());
-            telemetry.update();
+//
+//            lastSpoolUp = SpoolUp;
+//            lastSlide = Slide;
+//
+//            telemetry.addData("Servo Position", servoGate.getPosition());
+////            telemetry.addData("Slide Position", leftExtension.getCurrentPosition());
+////            telemetry.addData("Slide Position", rightExtension.getCurrentPosition());
+//            telemetry.update();
         }
     }
 
