@@ -1,4 +1,4 @@
-/* Copyright (c) 2025 FIRST. All rights reserved.
+package org.firstinspires.ftc.teamcode;/* Copyright (c) 2025 FIRST. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted (subject to the limitations in the disclaimer below) provided that
@@ -28,7 +28,6 @@
  */
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -54,7 +53,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  * back_right_drive is 0
  *
  */
-@TeleOp(name = "motor_test", group = "Robot")
+@TeleOp(name = "org.firstinspires.ftc.teamcode.motor_test", group = "Robot")
 //@Disabled
 public class motor_test extends OpMode {
     // This declares the four motors needed
@@ -62,6 +61,8 @@ public class motor_test extends OpMode {
     DcMotor frontRightDrive;
     DcMotor backLeftDrive;
     DcMotor backRightDrive;
+    DcMotor frontIntake;
+    DcMotor backIntake;
 
     // This declares the IMU needed to get the current direction the robot is facing
     IMU imu;
@@ -135,9 +136,20 @@ public class motor_test extends OpMode {
         } else {
             driveFieldRelative(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
         }
-    }
 
-    // This routine drives the robot field relative
+        if (gamepad1.right_bumper & gamepad1.left_bumper) {
+            telemetry.addLine("Eject");
+            frontIntake.setPower(-1);
+            backIntake.setPower(-1);
+        } else if (gamepad1.right_bumper) {
+            telemetry.addLine("Intake");
+            frontIntake.setPower(1);
+            backIntake.setPower(1);
+        }
+
+}
+
+        // This routine drives the robot field relative
     private void driveFieldRelative(double forward, double right, double rotate) {
         // First, convert direction being asked to drive to polar coordinates
         double theta = Math.atan2(forward, right);
