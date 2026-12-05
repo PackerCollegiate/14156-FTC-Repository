@@ -18,27 +18,27 @@ public class FlowerDropdownTeleOp extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        Servo leftDrop = hardwareMap.get(Servo.class, "leftDrop");
-        Servo rightDrop = hardwareMap.get(Servo.class, "rightDrop"); // do not face opposite ways
+        Servo left_drop = hardwareMap.get(Servo.class, "leftDrop");
+        Servo right_drop = hardwareMap.get(Servo.class, "rightDrop"); // do not face opposite ways
 
         boolean isDown = false;
 
         waitForStart();
 
-        leftDrop.setPosition(UP_POS);
-        rightDrop.setPosition(UP_POS);
+        left_drop.setPosition(UP_POS);
+        right_drop.setPosition(UP_POS);
 
         while (opModeIsActive()) {
 
             if (gamepad1.dpad_down) {        // drop it
-                leftDrop.setPosition(DOWN_POS);
-                rightDrop.setPosition(DOWN_POS);
+                left_drop.setPosition(DOWN_POS);
+                right_drop.setPosition(DOWN_POS);
                 isDown = true;
             }
 
             if (gamepad1.dpad_up) {          // bring it up
-                leftDrop.setPosition(UP_POS);
-                rightDrop.setPosition(UP_POS);
+                left_drop.setPosition(UP_POS);
+                right_drop.setPosition(UP_POS);
                 isDown = false;
             }
 
