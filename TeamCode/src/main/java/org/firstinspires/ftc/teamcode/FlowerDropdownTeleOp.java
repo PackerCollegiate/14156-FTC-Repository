@@ -18,8 +18,8 @@ public class FlowerDropdownTeleOp extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        Servo left_drop = hardwareMap.get(Servo.class, "leftDrop");
-        Servo right_drop = hardwareMap.get(Servo.class, "rightDrop"); // do not face opposite ways
+        Servo left_drop = hardwareMap.get(Servo.class, "left_drop");
+        Servo right_drop = hardwareMap.get(Servo.class, "right_drop"); // do not face opposite ways
 
         boolean isDown = false;
 
