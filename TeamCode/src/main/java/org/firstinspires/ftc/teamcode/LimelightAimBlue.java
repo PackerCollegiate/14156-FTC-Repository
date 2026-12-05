@@ -5,21 +5,39 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 
 /*
  * LIMELIGHT AIM BLUE
- * Drive + Limelight aiming at the BLUE goal (pipeline 3) + distance readout.
- * No launcher, intake or servos.
+ * Drive + Limelight aiming at the BLUE goal (pipeline 3) + TWO launchers:
+ * one for POLLEN (small ball, 2.8 in) and one for NECTAR (big ball, 3.6 in).
+ * Both launchers spin at the same time, each at its own speed for the current distance.
  *
  * NOTE: there is a matching RED file. If you change a setting here, change it there too.
  *
- * DRIVING (gamepad 1):
- *   Left stick  = drive / strafe
- *   Right stick = turn
- *   Hold LEFT TRIGGER = auto-aim at the goal (you can still drive with the left stick)
- *   Controller rumbles once when it is lined up.
+ * GAMEPAD 1:
+ *   Left stick          = drive / strafe
+ *   Right stick         = turn
+ *   Hold LEFT TRIGGER   = auto-aim at the goal (rumbles once when lined up)
+ *   RIGHT BUMPER        = both launchers on / off
+ *   Hold RIGHT TRIGGER  = FIRE: feed motor pushes balls into the launchers
+ *                         (only once BOTH launchers are up to speed)
+ *   Hold LEFT BUMPER    = intake belt IN
+ *   Hold A              = intake belt OUT (spit balls back out)
+ *   Y                   = switch between AUTO and CALIBRATE mode
+ *
+ *   AUTO mode (default): each launcher's speed comes from the distance:
+ *                        RPM = SLOPE * distance + START   (separate numbers for each launcher)
+ *   CALIBRATE mode: X = adjust POLLEN launcher, B = adjust NECTAR launcher,
+ *                   D-PAD UP/DOWN = that launcher's speed +50 / -50 RPM.
+ *                   Write down DISTANCE and RPM when shots score 3 in a row.
+ *
+ * !!! TODO: the 4 MOTOR NAMES below (launchers, feed, intake) are PLACEHOLDERS. Change them to the real
+ * !!!       names in the robot configuration, or this crashes at INIT.
+ * !!! TODO: the POLLEN and NECTAR coefficients are GUESSES. Replace after calibrating.
  */
 @TeleOp(name = "Limelight Aim BLUE", group = "Test")
 public class LimelightAimBlue extends LinearOpMode {
@@ -33,9 +51,36 @@ public class LimelightAimBlue extends LinearOpMode {
     static final double AIM_MIN_TURN  = 0.05; // smallest turn, so it doesn't stall just short
     static final double AIM_MAX_TURN  = 0.4;  // fastest it will turn while aiming
     static final double AIM_TOLERANCE = 1.0;  // degrees: closer than this counts as lined up
+
+    // !!! TODO: PLACEHOLDER NAMES. CHANGE THESE to match the robot configuration !!!
+    static final String POLLEN_LAUNCHER_NAME = "pollen_launcher";  // TODO
+    static final String NECTAR_LAUNCHER_NAME = "nectar_launcher";  // TODO
+    static final String FEED_NAME            = "feed_motor";       // TODO: pushes balls into launchers
+    static final String INTAKE_NAME          = "intake_motor";     // TODO: intake belt
+
+    // RPM = SLOPE * distance(in) + START       (same idea as last year's distanceToRPM)
+    // !!! TODO: GUESSES. Both start as last year's numbers. REPLACE AFTER CALIBRATING !!!
+    static final double POLLEN_SLOPE = 10.63;   // TODO: calibrate (extra RPM per inch)
+    static final double POLLEN_START = 2197;    // TODO: calibrate (RPM at 0 in)
+    static final double NECTAR_SLOPE = 10.63;   // TODO: calibrate. Different launcher + heavier ball,
+    static final double NECTAR_START = 2197;    // TODO: calibrate  so it will need its own numbers
+
+    static final double START_RPM     = 2800;  // speed used before the goal has been seen
+    static final double RPM_STEP      = 50;    // change per D-pad press in CALIBRATE mode
+    static final double READY_PERCENT = 0.95;  // launcher must reach 95% of target before feeding
+    static final double FEED_POWER    = 1.0;   // change to -1.0 if the feed motor pushes the wrong way
+    static final double INTAKE_POWER  = 1.0;   // change to -1.0 if the belt runs the wrong way
+    static final double TICKS_PER_REV = 28.0;  // encoder counts per motor turn (same as launchtest)
+
+    // Launcher speed controller numbers, copied from launchtest (both launchers start the same)
+    static final double kP = 0.006, kD = 0.00002, kF = 0.00043, offsetF = 0.0;
     // ---------------------------------------------
 
     DcMotor frontLeftDrive, frontRightDrive, backLeftDrive, backRightDrive;
+
+    // Each launcher remembers its own last error for the speed controller
+    double pollenPreviousError = 0;
+    double nectarPreviousError = 0;
 
     @Override
     public void runOpMode() {
@@ -48,6 +93,16 @@ public class LimelightAimBlue extends LinearOpMode {
         backRightDrive.setDirection(DcMotor.Direction.REVERSE);
         frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
 
+        // Launchers, feed motor, intake belt (TODO: names above are placeholders!)
+        DcMotorEx pollenLauncher = hardwareMap.get(DcMotorEx.class, POLLEN_LAUNCHER_NAME);
+        DcMotorEx nectarLauncher = hardwareMap.get(DcMotorEx.class, NECTAR_LAUNCHER_NAME);
+        DcMotor feed   = hardwareMap.get(DcMotor.class, FEED_NAME);
+        DcMotor intake = hardwareMap.get(DcMotor.class, INTAKE_NAME);
+        pollenLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);  // needed to measure RPM
+        nectarLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        pollenLauncher.setDirection(DcMotor.Direction.FORWARD);     // flip if it spins backward
+        nectarLauncher.setDirection(DcMotor.Direction.FORWARD);     // flip if it spins backward
+
         // Limelight setup
         Limelight3A limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
@@ -59,6 +114,17 @@ public class LimelightAimBlue extends LinearOpMode {
         waitForStart();
 
         boolean wasLinedUp = false;
+        boolean launchersOn = false;
+        boolean calibrateMode = false;
+        boolean adjustingNectar = false;   // CALIBRATE mode: which launcher the D-pad changes
+
+        double pollenAutoRPM = START_RPM;  // keep the last good values if the goal goes out of view
+        double nectarAutoRPM = START_RPM;
+        double pollenCalRPM = START_RPM;
+        double nectarCalRPM = START_RPM;
+
+        boolean lastBumper = false, lastUp = false, lastDown = false, lastY = false;
+        ElapsedTime loopTimer = new ElapsedTime();
 
         while (opModeIsActive()) {
 
@@ -107,7 +173,74 @@ public class LimelightAimBlue extends LinearOpMode {
 
             drive(forward, right, rotate);
 
-            // ----- 4. Show everything on the Driver Station -----
+            // ----- 4. Buttons -----
+            // "&& !last..." = react once per press, not every loop while held
+            if (gamepad1.right_bumper && !lastBumper) launchersOn = !launchersOn;
+            if (gamepad1.y && !lastY) calibrateMode = !calibrateMode;
+            if (gamepad1.x) adjustingNectar = false;   // CALIBRATE: adjust POLLEN launcher
+            if (gamepad1.b) adjustingNectar = true;    // CALIBRATE: adjust NECTAR launcher
+
+            if (calibrateMode && gamepad1.dpad_up && !lastUp) {
+                if (adjustingNectar) nectarCalRPM += RPM_STEP; else pollenCalRPM += RPM_STEP;
+            }
+            if (calibrateMode && gamepad1.dpad_down && !lastDown) {
+                if (adjustingNectar) nectarCalRPM = Math.max(0, nectarCalRPM - RPM_STEP);
+                else                 pollenCalRPM = Math.max(0, pollenCalRPM - RPM_STEP);
+            }
+            lastBumper = gamepad1.right_bumper;
+            lastY = gamepad1.y;
+            lastUp = gamepad1.dpad_up;
+            lastDown = gamepad1.dpad_down;
+
+            // ----- 5. Target speed for each launcher -----
+            if (seesGoal) {
+                pollenAutoRPM = (POLLEN_SLOPE * distanceIn) + POLLEN_START;
+                nectarAutoRPM = (NECTAR_SLOPE * distanceIn) + NECTAR_START;
+            }
+            double pollenTarget = calibrateMode ? pollenCalRPM : pollenAutoRPM;
+            double nectarTarget = calibrateMode ? nectarCalRPM : nectarAutoRPM;
+
+            // ----- 6. Run both launchers -----
+            double dt = loopTimer.seconds();
+            loopTimer.reset();
+            double pollenRPM = pollenLauncher.getVelocity() * 60.0 / TICKS_PER_REV;
+            double nectarRPM = nectarLauncher.getVelocity() * 60.0 / TICKS_PER_REV;
+
+            if (launchersOn) {
+                double pollenTicks = pollenTarget / 60.0 * TICKS_PER_REV;
+                double nectarTicks = nectarTarget / 60.0 * TICKS_PER_REV;
+
+                double pollenError = pollenTicks - pollenLauncher.getVelocity();
+                double nectarError = nectarTicks - nectarLauncher.getVelocity();
+                pollenLauncher.setPower(launcherPower(pollenTicks, pollenError, pollenPreviousError, dt));
+                nectarLauncher.setPower(launcherPower(nectarTicks, nectarError, nectarPreviousError, dt));
+                pollenPreviousError = pollenError;
+                nectarPreviousError = nectarError;
+            } else {
+                pollenLauncher.setPower(0);
+                nectarLauncher.setPower(0);
+                pollenPreviousError = 0;
+                nectarPreviousError = 0;
+            }
+
+            // ----- 7. Feed + intake -----
+            // One feed motor serves both launchers, so it waits until BOTH are up to speed
+            boolean pollenReady = launchersOn && pollenRPM > READY_PERCENT * pollenTarget;
+            boolean nectarReady = launchersOn && nectarRPM > READY_PERCENT * nectarTarget;
+            boolean bothReady = pollenReady && nectarReady;
+            boolean fire = gamepad1.right_trigger > 0.8;
+
+            feed.setPower(fire && bothReady ? FEED_POWER : 0);
+
+            if (gamepad1.left_bumper) {
+                intake.setPower(INTAKE_POWER);      // belt in
+            } else if (gamepad1.a) {
+                intake.setPower(-INTAKE_POWER);     // belt out
+            } else {
+                intake.setPower(0);
+            }
+
+            // ----- 8. Show everything on the Driver Station -----
             telemetry.addData("Alliance", "BLUE");
             telemetry.addData("Sees goal", seesGoal);
             if (seesGoal) {
@@ -115,12 +248,40 @@ public class LimelightAimBlue extends LinearOpMode {
                 telemetry.addData("tx (deg)", "%.1f", tx);
                 telemetry.addData("Distance (in)", "%.1f", distanceIn);
             }
-            telemetry.addData("Aiming", aiming);
             telemetry.addData("LINED UP", linedUp ? "YES" : "no");
+
+            telemetry.addLine("----- LAUNCHERS -----");
+            telemetry.addData("Mode (Y to switch)", calibrateMode ? "CALIBRATE" : "AUTO");
+            telemetry.addData("Launchers", launchersOn ? "ON" : "off");
+            telemetry.addData("POLLEN target / actual", "%.0f / %.0f RPM", pollenTarget, pollenRPM);
+            telemetry.addData("NECTAR target / actual", "%.0f / %.0f RPM", nectarTarget, nectarRPM);
+            if (fire) telemetry.addData("Fire", bothReady ? "FEEDING" : "WAITING FOR SPEED");
+
+            if (calibrateMode) {
+                telemetry.addData("D-pad adjusts", adjustingNectar ? "NECTAR (X = pollen)" : "POLLEN (B = nectar)");
+                if (seesGoal) {
+                    telemetry.addData("WRITE DOWN", "%.1f in -> pollen %.0f, nectar %.0f",
+                            distanceIn, pollenCalRPM, nectarCalRPM);
+                }
+            }
             telemetry.update();
         }
 
         limelight.stop();
+    }
+
+    // Launcher speed controller, same math as updatePDF in launchtest.
+    // Each launcher passes in its own error and previous error, so they don't mix.
+    private double launcherPower(double targetTicksPerSec, double error, double previousError, double dt) {
+        double P = kP * error;
+        double D = 0;
+        if (dt > 0) {
+            D = kD * (error - previousError) / dt;
+        }
+        double F = (kF * targetTicksPerSec) + offsetF;
+
+        double output = P + D + F;
+        return Math.max(-1.0, Math.min(1.0, output));
     }
 
     // Same drive math as your motor_test
