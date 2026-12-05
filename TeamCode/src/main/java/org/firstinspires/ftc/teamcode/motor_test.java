@@ -73,6 +73,8 @@ public class motor_test extends OpMode {
         frontRightDrive = hardwareMap.get(DcMotor.class, "front_right_drive");
         backLeftDrive = hardwareMap.get(DcMotor.class, "back_left_drive");
         backRightDrive = hardwareMap.get(DcMotor.class, "back_right_drive");
+        frontIntake = hardwareMap.get(DcMotor.class, "frontIntake");
+        backIntake = hardwareMap.get(DcMotor.class, "backIntake");
 
         // We set the left motors in reverse which is needed for drive trains where the left
         // motors are opposite to the right ones.
@@ -137,14 +139,17 @@ public class motor_test extends OpMode {
             driveFieldRelative(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
         }
 
-        if (gamepad1.right_bumper & gamepad1.left_bumper) {
+        if (gamepad1.right_bumper && gamepad1.left_bumper) {
             telemetry.addLine("Eject");
             frontIntake.setPower(-1);
-            backIntake.setPower(-1);
-        } else if (gamepad1.right_bumper) {
+            backIntake.setPower(1);
+        } else if (gamepad1.right_bumper && !gamepad1.left_bumper) {
             telemetry.addLine("Intake");
             frontIntake.setPower(1);
-            backIntake.setPower(1);
+            backIntake.setPower(-1);
+        } else{
+            frontIntake.setPower(0);   // nothing pressed → stop
+            backIntake.setPower(0);
         }
 
 }
