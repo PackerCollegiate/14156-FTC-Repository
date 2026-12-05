@@ -9,10 +9,11 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 
 /*
- * LIMELIGHT AIM TEST
- * Drive + Limelight aiming + distance readout. No launcher, intake or servos.
+ * LIMELIGHT AIM BLUE
+ * Drive + Limelight aiming at the BLUE goal (pipeline 3) + distance readout.
+ * No launcher, intake or servos.
  *
- * BEFORE START (in INIT):  B = red goal (pipeline 2),  X = blue goal (pipeline 3)
+ * NOTE: there is a matching RED file. If you change a setting here, change it there too.
  *
  * DRIVING (gamepad 1):
  *   Left stick  = drive / strafe
@@ -20,12 +21,11 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
  *   Hold LEFT TRIGGER = auto-aim at the goal (you can still drive with the left stick)
  *   Controller rumbles once when it is lined up.
  */
-@TeleOp(name = "Limelight Aim Test", group = "Test")
-public class LimelightAimTest extends LinearOpMode {
+@TeleOp(name = "Limelight Aim BLUE", group = "Test")
+public class LimelightAimBlue extends LinearOpMode {
 
     // ---------- Settings you can change ----------
-    static final int RED_PIPELINE  = 2;
-    static final int BLUE_PIPELINE = 3;
+    static final int GOAL_PIPELINE = 3;   // BLUE goal
 
     static final double MAX_SPEED = 0.65;   // same slow-down you used in motor_test
 
@@ -51,19 +51,12 @@ public class LimelightAimTest extends LinearOpMode {
         // Limelight setup
         Limelight3A limelight = hardwareMap.get(Limelight3A.class, "limelight");
         limelight.setPollRateHz(100);
-        int pipeline = RED_PIPELINE;
-        limelight.pipelineSwitch(pipeline);
+        limelight.pipelineSwitch(GOAL_PIPELINE);
         limelight.start();
 
-        // Pick alliance during INIT
-        while (opModeInInit()) {
-            if (gamepad1.b) pipeline = RED_PIPELINE;
-            if (gamepad1.x) pipeline = BLUE_PIPELINE;
-            limelight.pipelineSwitch(pipeline);
-            telemetry.addLine("Pick alliance: B = RED, X = BLUE");
-            telemetry.addData("Aiming at", pipeline == RED_PIPELINE ? "RED goal" : "BLUE goal");
-            telemetry.update();
-        }
+        telemetry.addData("Aiming at", "BLUE goal");
+        telemetry.update();
+        waitForStart();
 
         boolean wasLinedUp = false;
 
@@ -115,7 +108,7 @@ public class LimelightAimTest extends LinearOpMode {
             drive(forward, right, rotate);
 
             // ----- 4. Show everything on the Driver Station -----
-            telemetry.addData("Alliance", pipeline == RED_PIPELINE ? "RED" : "BLUE");
+            telemetry.addData("Alliance", "BLUE");
             telemetry.addData("Sees goal", seesGoal);
             if (seesGoal) {
                 telemetry.addData("Tags seen", result.getFiducialResults().size());
