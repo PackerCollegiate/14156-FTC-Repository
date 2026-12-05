@@ -13,7 +13,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 @TeleOp(name = "BIOBUZZ Flower Dropdown", group = "Mechanisms")
 public class FlowerDropdownTeleOp extends LinearOpMode {
 
-    static final double UP_POS = 0.15;    // folded up (change to fit your robot)
+    static final double UP_POS = 0.15;    // folded up (change to fit your robot) m
     static final double DOWN_POS = 0.55;  // in the flower (change to fit your robot)
 
     @Override
