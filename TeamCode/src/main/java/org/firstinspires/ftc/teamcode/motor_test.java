@@ -72,8 +72,8 @@ public class motor_test extends OpMode {
 
     // Flower positions (public static so you can tune them live in Panels)
     public static double flowerUpPos = 0.45;
-    public static double flowerDownPos = 0.19;
-    public static double flowerOffset = 0.09;   // added to the left servo so both arms line up
+    public static double flowerDownPos = 0.21;
+    public static double flowerOffset = 0.09;   // added to the left servo so both arms line up. pos = lower left arm
 
     double flowerPos;          // where the arms are being told to go right now
     boolean flowerIsDown = false;
