@@ -19,7 +19,7 @@ public class FlowerDropdownTeleOp extends LinearOpMode {
 
     // Starting positions: your current UP values, so the arms don't jump somewhere unexpected
     public static double flowerPos = 0;
-    public static double flowerUpPos = 0.5;
+    public static double flowerUpPos = 0.45;
     public static double flowerOffset = 0.09;
     public static double flowerDownPos = 0.19;
 
