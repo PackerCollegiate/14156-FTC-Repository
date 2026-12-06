@@ -327,7 +327,6 @@ public class NewMotorTest extends OpMode {
         drive(newForward, newRight, rotate);
     }
 
-    // Thanks to FTC16072 for sharing this code!!
     public void drive(double forward, double right, double rotate) {
 // (the old "rotate *= 0.5" moved up into loop(), so it only slows the stick)
         double frontLeftPower = forward + right + rotate;
