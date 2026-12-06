@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
@@ -22,10 +23,14 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
  *   Left stick          = drive / strafe
  *   Right stick         = turn
  *   Hold LEFT TRIGGER   = auto-aim at the goal (rumbles once when lined up)
- *   RIGHT BUMPER        = both launchers on / off
- *   Hold RIGHT TRIGGER  = FIRE: feed motor pushes balls into the launchers
- *                         (only once BOTH launchers are up to speed)
- *   Hold LEFT BUMPER    = intake belt IN
+ *   Launchers spin up AUTOMATICALLY at START and keep adjusting to the distance.
+ *   LEFT BUMPER         = launchers OFF / back ON (to save battery or for safety)
+ *   Hold RIGHT TRIGGER  = FIRE: feed motor pushes balls toward the launchers
+ *   Hold RIGHT BUMPER   = intake belt IN
+ *
+ *   GATES: each launcher has a gate servo between the intake and the launcher.
+ *   A gate only OPENS when its launcher is at the right RPM (measured by the encoder).
+ *   If the RPM is wrong (too slow OR too fast), the gate stays CLOSED so no bad shots go out.
  *   Hold A              = intake belt OUT (spit balls back out)
  *   Y                   = switch between AUTO and CALIBRATE mode
  *
@@ -35,8 +40,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
  *                   D-PAD UP/DOWN = that launcher's speed +50 / -50 RPM.
  *                   Write down DISTANCE and RPM when shots score 3 in a row.
  *
- * !!! TODO: the 4 MOTOR NAMES below (launchers, feed, intake) are PLACEHOLDERS. Change them to the real
+ * !!! TODO: the MOTOR + GATE SERVO NAMES below are PLACEHOLDERS. Change them to the real
  * !!!       names in the robot configuration, or this crashes at INIT.
+ * !!! TODO: GATE_OPEN / GATE_CLOSED servo positions are GUESSES. Find the real ones.
  * !!! TODO: the POLLEN and NECTAR coefficients are GUESSES. Replace after calibrating.
  */
 @TeleOp(name = "Limelight Aim BLUE", group = "Test")
@@ -57,6 +63,14 @@ public class LimelightAimBlue extends LinearOpMode {
     static final String NECTAR_LAUNCHER_NAME = "nectar_launcher";  // TODO
     static final String FEED_NAME            = "feed_motor";       // TODO: pushes balls into launchers
     static final String INTAKE_NAME          = "intake_motor";     // TODO: intake belt
+    static final String POLLEN_GATE_NAME     = "pollen_gate";      // TODO: gate servo before pollen launcher
+    static final String NECTAR_GATE_NAME     = "nectar_gate";      // TODO: gate servo before nectar launcher
+
+    // !!! TODO: GUESSES. Find the real open/closed positions for each gate !!!
+    static final double POLLEN_GATE_OPEN   = 0.0;   // TODO
+    static final double POLLEN_GATE_CLOSED = 0.5;   // TODO
+    static final double NECTAR_GATE_OPEN   = 0.0;   // TODO
+    static final double NECTAR_GATE_CLOSED = 0.5;   // TODO
 
     // RPM = SLOPE * distance(in) + START       (same idea as last year's distanceToRPM)
     // !!! TODO: GUESSES. Both start as last year's numbers. REPLACE AFTER CALIBRATING !!!
@@ -67,7 +81,9 @@ public class LimelightAimBlue extends LinearOpMode {
 
     static final double START_RPM     = 2800;  // speed used before the goal has been seen
     static final double RPM_STEP      = 50;    // change per D-pad press in CALIBRATE mode
-    static final double READY_PERCENT = 0.95;  // launcher must reach 95% of target before feeding
+    // RPM is "good" when it's close to the target. Two different limits (on purpose):
+    static final double OPEN_WITHIN  = 0.05;   // gate OPENS when RPM is within 5% of target
+    static final double CLOSE_BEYOND = 0.10;   // gate only CLOSES again when RPM is more than 10% off
     static final double FEED_POWER    = 1.0;   // change to -1.0 if the feed motor pushes the wrong way
     static final double INTAKE_POWER  = 1.0;   // change to -1.0 if the belt runs the wrong way
     static final double TICKS_PER_REV = 28.0;  // encoder counts per motor turn (same as launchtest)
@@ -98,6 +114,8 @@ public class LimelightAimBlue extends LinearOpMode {
         DcMotorEx nectarLauncher = hardwareMap.get(DcMotorEx.class, NECTAR_LAUNCHER_NAME);
         DcMotor feed   = hardwareMap.get(DcMotor.class, FEED_NAME);
         DcMotor intake = hardwareMap.get(DcMotor.class, INTAKE_NAME);
+        Servo pollenGate = hardwareMap.get(Servo.class, POLLEN_GATE_NAME);
+        Servo nectarGate = hardwareMap.get(Servo.class, NECTAR_GATE_NAME);
         pollenLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);  // needed to measure RPM
         nectarLauncher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         pollenLauncher.setDirection(DcMotor.Direction.FORWARD);     // flip if it spins backward
@@ -114,7 +132,7 @@ public class LimelightAimBlue extends LinearOpMode {
         waitForStart();
 
         boolean wasLinedUp = false;
-        boolean launchersOn = false;
+        boolean launchersOn = true;        // always spooled: launchers start ON at START
         boolean calibrateMode = false;
         boolean adjustingNectar = false;   // CALIBRATE mode: which launcher the D-pad changes
 
@@ -122,6 +140,9 @@ public class LimelightAimBlue extends LinearOpMode {
         double nectarAutoRPM = START_RPM;
         double pollenCalRPM = START_RPM;
         double nectarCalRPM = START_RPM;
+
+        boolean pollenGateOpen = false;
+        boolean nectarGateOpen = false;
 
         boolean lastBumper = false, lastUp = false, lastDown = false, lastY = false;
         ElapsedTime loopTimer = new ElapsedTime();
@@ -175,7 +196,7 @@ public class LimelightAimBlue extends LinearOpMode {
 
             // ----- 4. Buttons -----
             // "&& !last..." = react once per press, not every loop while held
-            if (gamepad1.right_bumper && !lastBumper) launchersOn = !launchersOn;
+            if (gamepad1.left_bumper && !lastBumper) launchersOn = !launchersOn;
             if (gamepad1.y && !lastY) calibrateMode = !calibrateMode;
             if (gamepad1.x) adjustingNectar = false;   // CALIBRATE: adjust POLLEN launcher
             if (gamepad1.b) adjustingNectar = true;    // CALIBRATE: adjust NECTAR launcher
@@ -187,7 +208,7 @@ public class LimelightAimBlue extends LinearOpMode {
                 if (adjustingNectar) nectarCalRPM = Math.max(0, nectarCalRPM - RPM_STEP);
                 else                 pollenCalRPM = Math.max(0, pollenCalRPM - RPM_STEP);
             }
-            lastBumper = gamepad1.right_bumper;
+            lastBumper = gamepad1.left_bumper;
             lastY = gamepad1.y;
             lastUp = gamepad1.dpad_up;
             lastDown = gamepad1.dpad_down;
@@ -223,16 +244,33 @@ public class LimelightAimBlue extends LinearOpMode {
                 nectarPreviousError = 0;
             }
 
-            // ----- 7. Feed + intake -----
-            // One feed motor serves both launchers, so it waits until BOTH are up to speed
-            boolean pollenReady = launchersOn && pollenRPM > READY_PERCENT * pollenTarget;
-            boolean nectarReady = launchersOn && nectarRPM > READY_PERCENT * nectarTarget;
-            boolean bothReady = pollenReady && nectarReady;
+            // ----- 7. Gates: open only when that launcher's RPM is good -----
+            // How far off is each launcher? (0.03 = 3% off, works for too slow AND too fast)
+            double pollenOff = Math.abs(pollenRPM - pollenTarget) / Math.max(pollenTarget, 1);
+            double nectarOff = Math.abs(nectarRPM - nectarTarget) / Math.max(nectarTarget, 1);
+
+            // Open at 5% off, but don't close until 10% off. Why two limits: when a ball goes
+            // through, the launcher slows down a little for a moment. With one limit, the gate
+            // would slam shut on the ball. The gap lets it ride through that small dip.
+            if (!launchersOn)                       pollenGateOpen = false;
+            else if (pollenOff < OPEN_WITHIN)       pollenGateOpen = true;
+            else if (pollenOff > CLOSE_BEYOND)      pollenGateOpen = false;
+
+            if (!launchersOn)                       nectarGateOpen = false;
+            else if (nectarOff < OPEN_WITHIN)       nectarGateOpen = true;
+            else if (nectarOff > CLOSE_BEYOND)      nectarGateOpen = false;
+
+            pollenGate.setPosition(pollenGateOpen ? POLLEN_GATE_OPEN : POLLEN_GATE_CLOSED);
+            nectarGate.setPosition(nectarGateOpen ? NECTAR_GATE_OPEN : NECTAR_GATE_CLOSED);
+
+            // ----- 8. Feed + intake -----
+            // The gates protect each launcher, so the feed can run when EITHER gate is open.
+            // A ball for a launcher that isn't ready just waits at its closed gate.
             boolean fire = gamepad1.right_trigger > 0.8;
+            boolean anyGateOpen = pollenGateOpen || nectarGateOpen;
+            feed.setPower(fire && anyGateOpen ? FEED_POWER : 0);
 
-            feed.setPower(fire && bothReady ? FEED_POWER : 0);
-
-            if (gamepad1.left_bumper) {
+            if (gamepad1.right_bumper) {
                 intake.setPower(INTAKE_POWER);      // belt in
             } else if (gamepad1.a) {
                 intake.setPower(-INTAKE_POWER);     // belt out
@@ -240,7 +278,7 @@ public class LimelightAimBlue extends LinearOpMode {
                 intake.setPower(0);
             }
 
-            // ----- 8. Show everything on the Driver Station -----
+            // ----- 9. Show everything on the Driver Station -----
             telemetry.addData("Alliance", "BLUE");
             telemetry.addData("Sees goal", seesGoal);
             if (seesGoal) {
@@ -255,7 +293,9 @@ public class LimelightAimBlue extends LinearOpMode {
             telemetry.addData("Launchers", launchersOn ? "ON" : "off");
             telemetry.addData("POLLEN target / actual", "%.0f / %.0f RPM", pollenTarget, pollenRPM);
             telemetry.addData("NECTAR target / actual", "%.0f / %.0f RPM", nectarTarget, nectarRPM);
-            if (fire) telemetry.addData("Fire", bothReady ? "FEEDING" : "WAITING FOR SPEED");
+            telemetry.addData("POLLEN gate", pollenGateOpen ? "OPEN" : "closed");
+            telemetry.addData("NECTAR gate", nectarGateOpen ? "OPEN" : "closed");
+            if (fire) telemetry.addData("Fire", anyGateOpen ? "FEEDING" : "WAITING FOR SPEED");
 
             if (calibrateMode) {
                 telemetry.addData("D-pad adjusts", adjustingNectar ? "NECTAR (X = pollen)" : "POLLEN (B = nectar)");
