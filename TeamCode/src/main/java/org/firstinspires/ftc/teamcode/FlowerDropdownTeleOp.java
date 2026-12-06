@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -13,11 +14,14 @@ import com.qualcomm.robotcore.util.Range;
  * Write down the numbers shown on the Driver Hub.
  */
 @TeleOp(name = "Servo Tuner", group = "Tuning")
+@Configurable
 public class FlowerDropdownTeleOp extends LinearOpMode {
 
     // Starting positions: your current UP values, so the arms don't jump somewhere unexpected
-    double leftPos = 0.5;
-    double rightPos = 0.0;
+    public static double flowerPos = 0;
+    public static double flowerUpPos = 0.5;
+    public static double flowerOffset = 0.09;
+    public static double flowerDownPos = 0.19;
 
     double step = 0.05;
 
@@ -28,6 +32,7 @@ public class FlowerDropdownTeleOp extends LinearOpMode {
     public void runOpMode() {
         Servo left_drop = hardwareMap.get(Servo.class, "left_drop");
         Servo right_drop = hardwareMap.get(Servo.class, "right_drop");
+        right_drop.setDirection(Servo.Direction.REVERSE);
 
         telemetry.addLine("Ready. Press Start.");
         telemetry.update();
@@ -36,23 +41,13 @@ public class FlowerDropdownTeleOp extends LinearOpMode {
         while (opModeIsActive()) {
             // Left servo
             if (pressed(gamepad1.dpad_up, lastDpadUp)){
-                leftPos = nudge(leftPos, +step);
-                left_drop.setPosition(leftPos);
+                flowerPos = flowerUpPos;
             }
             if (pressed(gamepad1.dpad_down, lastDpadDown)) {
-                leftPos = nudge(leftPos, -step);
-                left_drop.setPosition(leftPos);
+                flowerPos = flowerDownPos;
             }
-
-            // Right servo
-            if (pressed(gamepad1.y, lastY)) {
-                rightPos = nudge(rightPos, +step);
-                right_drop.setPosition(rightPos);
-            }
-            if (pressed(gamepad1.a, lastA)) {
-                rightPos = nudge(rightPos, -step);
-                right_drop.setPosition(rightPos);
-            }
+            right_drop.setPosition(flowerPos);
+            left_drop.setPosition(flowerPos+flowerOffset);
 
             // Step size
             if (pressed(gamepad1.x, lastX)) step = (step == 0.02) ? 0.001 : 0.02;
@@ -64,17 +59,11 @@ public class FlowerDropdownTeleOp extends LinearOpMode {
             lastA = gamepad1.a;
             lastX = gamepad1.x;
 
-            telemetry.addData("LEFT  pos", "%.2f   (Dpad Up/Down)", leftPos);
-            telemetry.addData("RIGHT pos", "%.2f   (Y / A)", rightPos);
             telemetry.addData("Step", "%.2f   (X to change)", step);
             telemetry.update();
         }
     }
 
-    /** Adds amount to pos, keeping it between 0 and 1. */
-    private double nudge(double pos, double amount) {
-        return Range.clip(pos + amount, 0.0, 1.0);
-    }
 
     /** True only on the loop where the button goes from not-pressed to pressed. */
     private boolean pressed(boolean now, boolean before) {
