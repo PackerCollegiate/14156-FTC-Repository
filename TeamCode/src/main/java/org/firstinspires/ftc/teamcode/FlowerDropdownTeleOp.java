@@ -33,31 +33,29 @@ public class FlowerDropdownTeleOp extends LinearOpMode {
         telemetry.update();
         waitForStart();
 
-        left_drop.setPosition(leftPos);
-        right_drop.setPosition(rightPos);
-
         while (opModeIsActive()) {
             // Left servo
             if (pressed(gamepad1.dpad_up, lastDpadUp)){
                 leftPos = nudge(leftPos, +step);
+                left_drop.setPosition(leftPos);
             }
             if (pressed(gamepad1.dpad_down, lastDpadDown)) {
                 leftPos = nudge(leftPos, -step);
+                left_drop.setPosition(leftPos);
             }
 
             // Right servo
             if (pressed(gamepad1.y, lastY)) {
                 rightPos = nudge(rightPos, +step);
+                right_drop.setPosition(rightPos);
             }
             if (pressed(gamepad1.a, lastA)) {
                 rightPos = nudge(rightPos, -step);
+                right_drop.setPosition(rightPos);
             }
 
             // Step size
-            if (pressed(gamepad1.x, lastX)) step = (step == 0.05) ? 0.01 : 0.05;
-
-            left_drop.setPosition(leftPos);
-            right_drop.setPosition(rightPos);
+            if (pressed(gamepad1.x, lastX)) step = (step == 0.02) ? 0.001 : 0.02;
 
             // Save button states for next loop
             lastDpadUp = gamepad1.dpad_up;
