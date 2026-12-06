@@ -22,6 +22,11 @@ android {
         jniLibs.useLegacyPackaging true
     }
 }
+repositories {
+    maven { url 'https://repo.dairy.foundation/releases/'}
+}
 dependencies {
     implementation project(':FtcRobotController')
+    implementation 'com.pedropathing:revhub:3.0.2'
+    implementation 'com.pedropathing:tuning:1.0.0'
 }
