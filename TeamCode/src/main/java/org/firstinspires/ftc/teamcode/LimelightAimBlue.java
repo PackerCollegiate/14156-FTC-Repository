@@ -59,7 +59,7 @@ public class LimelightAimBlue extends LinearOpMode {
     static final double AIM_TOLERANCE = 1.0;  // degrees: closer than this counts as lined up
 
     // !!! TODO: PLACEHOLDER NAMES. CHANGE THESE to match the robot configuration !!!
-    static final String POLLEN_LAUNCHER_NAME = "pollen_launcher";  // TODO
+    static final String pollen_launcher = "pollen_launcher";  // TODO
     static final String NECTAR_LAUNCHER_NAME = "nectar_launcher";  // TODO
     static final String FEED_NAME            = "feed_motor";       // TODO: pushes balls into launchers
     static final String INTAKE_NAME          = "intake_motor";     // TODO: intake belt
@@ -110,7 +110,7 @@ public class LimelightAimBlue extends LinearOpMode {
         frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
 
         // Launchers, feed motor, intake belt (TODO: names above are placeholders!)
-        DcMotorEx pollenLauncher = hardwareMap.get(DcMotorEx.class, POLLEN_LAUNCHER_NAME);
+        DcMotorEx pollenLauncher = hardwareMap.get(DcMotorEx.class, pollen_launcher);
         DcMotorEx nectarLauncher = hardwareMap.get(DcMotorEx.class, NECTAR_LAUNCHER_NAME);
         DcMotor feed   = hardwareMap.get(DcMotor.class, FEED_NAME);
         DcMotor intake = hardwareMap.get(DcMotor.class, INTAKE_NAME);
