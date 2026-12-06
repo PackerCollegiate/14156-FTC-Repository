@@ -53,7 +53,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
  * back_right_drive is 0
  *
  */
-@TeleOp(name = "org.firstinspires.ftc.teamcode.motor_test", group = "Robot")
+@TeleOp(name = "motor_test", group = "Robot")
 //@Disabled
 public class motor_test extends OpMode {
     // This declares the four motors needed

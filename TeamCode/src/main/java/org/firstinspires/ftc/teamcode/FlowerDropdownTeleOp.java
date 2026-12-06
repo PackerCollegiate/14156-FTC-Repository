@@ -50,17 +50,17 @@ public class FlowerDropdownTeleOp extends LinearOpMode {
             left_drop.setPosition(flowerPos+flowerOffset);
 
             // Step size
-            if (pressed(gamepad1.x, lastX)) step = (step == 0.02) ? 0.001 : 0.02;
-
-            // Save button states for next loop
-            lastDpadUp = gamepad1.dpad_up;
-            lastDpadDown = gamepad1.dpad_down;
-            lastY = gamepad1.y;
-            lastA = gamepad1.a;
-            lastX = gamepad1.x;
-
-            telemetry.addData("Step", "%.2f   (X to change)", step);
-            telemetry.update();
+//            if (pressed(gamepad1.x, lastX)) step = (step == 0.02) ? 0.001 : 0.02;
+//
+//            // Save button states for next loop
+//            lastDpadUp = gamepad1.dpad_up;
+//            lastDpadDown = gamepad1.dpad_down;
+//            lastY = gamepad1.y;
+//            lastA = gamepad1.a;
+//            lastX = gamepad1.x;
+//
+//            telemetry.addData("Step", "%.2f   (X to change)", step);
+//            telemetry.update();
         }
     }
 
