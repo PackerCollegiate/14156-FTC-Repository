@@ -27,44 +27,58 @@ package org.firstinspires.ftc.teamcode;/* Copyright (c) 2025 FIRST. All rights r
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.IMU;
+import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+
 /*
- * This OpMode illustrates how to program your robot to drive field relative.  This means
- * that the robot drives the direction you push the joystick regardless of the current orientation
- * of the robot.
- *
- * This OpMode assumes that you have four mecanum wheels each on its own motor named:
- *   front_left_motor, front_right_motor, back_left_motor, back_right_motor
- *
- *   and that the left motors are flipped such that when they turn clockwise the wheel moves backwards
- *
- * Use Android Studio to Copy this Class, and Paste it into your team's code folder with a new name.
- * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
+ * Gamepad 1 controls:
+ *   Left stick      = drive / strafe
+ *   Right stick X   = turn
+ *   Hold LB         = field-relative drive
+ *   A               = reset IMU yaw
+ *   RB              = intake
+ *   RB + LB         = eject
+ *   Dpad Up         = flower arms UP
+ *   Dpad Down       = flower arms DOWN
  *
  * front_right_drive in expansion 0
  * front_left_drive is 2
  * back_left_drive is 1
  * back_right_drive is 0
- *
  */
 @TeleOp(name = "motor_test", group = "Robot")
-//@Disabled
+@Configurable
 public class motor_test extends OpMode {
-    // This declares the four motors needed
+    // Drive motors
     DcMotor frontLeftDrive;
     DcMotor frontRightDrive;
     DcMotor backLeftDrive;
     DcMotor backRightDrive;
+
+    // Intake motors
     DcMotor frontIntake;
     DcMotor backIntake;
 
-    // This declares the IMU needed to get the current direction the robot is facing
+    // Flower dropdown servos
+    Servo left_drop;
+    Servo right_drop;
+
+    // Flower positions (public static so you can tune them live in Panels)
+    public static double flowerUpPos = 0.45;
+    public static double flowerDownPos = 0.19;
+    public static double flowerOffset = 0.09;   // added to the left servo so both arms line up
+
+    double flowerPos;          // where the arms are being told to go right now
+    boolean flowerIsDown = false;
+
+    // IMU for field-relative driving
     IMU imu;
 
     @Override
@@ -76,17 +90,12 @@ public class motor_test extends OpMode {
         frontIntake = hardwareMap.get(DcMotor.class, "frontIntake");
         backIntake = hardwareMap.get(DcMotor.class, "backIntake");
 
-        // We set the left motors in reverse which is needed for drive trains where the left
-        // motors are opposite to the right ones.
+        left_drop = hardwareMap.get(Servo.class, "left_drop");
+        right_drop = hardwareMap.get(Servo.class, "right_drop");
+        right_drop.setDirection(Servo.Direction.REVERSE);
+
         backRightDrive.setDirection(DcMotor.Direction.REVERSE);
         frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
-
-        // This uses RUN_USING_ENCODER to be more accurate.   If you don't have the encoder
-        // wires, you should remove these
-//        frontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-//        frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-//        backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-//        backRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         imu = hardwareMap.get(IMU.class, "imu");
         // This needs to be changed to match the orientation on your robot
@@ -98,63 +107,66 @@ public class motor_test extends OpMode {
         RevHubOrientationOnRobot orientationOnRobot = new
                 RevHubOrientationOnRobot(logoDirection, usbDirection);
         imu.initialize(new IMU.Parameters(orientationOnRobot));
+
+        telemetry.addLine("Ready. Press Start.");
+        telemetry.update();
+    }
+
+    @Override
+    public void start() {
+        // Runs once when Start is pressed: put the flower arms up so they don't flop
+        flowerPos = flowerUpPos;
+        flowerIsDown = false;
     }
 
     @Override
     public void loop() {
-//        telemetry.addLine("Press A to reset Yaw");
-//        telemetry.addLine("Hold left bumper to drive in robot relative");
-//        telemetry.addLine("The left joystick sets the robot direction");
-//        telemetry.addLine("Moving the right joystick left and right turns the robot");
-
-        // If you press the A button, then you reset the Yaw to be zero from the way
-        // the robot is currently pointing
+        // ----- IMU reset -----
         if (gamepad1.a) {
             imu.resetYaw();
         }
 
-        telemetry.addLine("Test B, X, Y, D-Down");
-        if (gamepad1.dpad_down) {
-            telemetry.addLine("Front Left Drive");
-            frontLeftDrive.setPower(1);
-        }
-        if (gamepad1.dpad_up) {
-            telemetry.addLine("Front Right Drive");
-            frontRightDrive.setPower(1);
-        }
-        if (gamepad1.dpad_left) {
-            telemetry.addLine("Back Left Drive");
-            backLeftDrive.setPower(1);
-        }
-        if (gamepad1.dpad_right) {
-            telemetry.addLine("Back Right Drive");
-            backRightDrive.setPower(1);
-        }
-
-        // If you press the left bumper, you get a drive from the point of view of the robot
-        // (much like driving an RC vehicle)
+        // ----- Drive -----
         if (!gamepad1.left_bumper) {
             drive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
         } else {
             driveFieldRelative(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
         }
 
+        // ----- Intake -----
         if (gamepad1.right_bumper && gamepad1.left_bumper) {
             telemetry.addLine("Eject");
             frontIntake.setPower(-1);
             backIntake.setPower(1);
-        } else if (gamepad1.right_bumper && !gamepad1.left_bumper) {
+        } else if (gamepad1.right_bumper) {
             telemetry.addLine("Intake");
             frontIntake.setPower(1);
             backIntake.setPower(-1);
-        } else{
+        } else {
             frontIntake.setPower(0);   // nothing pressed → stop
             backIntake.setPower(0);
         }
 
-}
+        // ----- Flower dropdown -----
+        if (gamepad1.dpad_up) {
+            flowerPos = flowerUpPos;
+            flowerIsDown = false;
+        }
+        if (gamepad1.dpad_down) {
+            flowerPos = flowerDownPos;
+            flowerIsDown = true;
+        }
+        right_drop.setPosition(flowerPos);
+        left_drop.setPosition(flowerPos + flowerOffset);
 
-        // This routine drives the robot field relative
+        // ----- Telemetry -----
+        telemetry.addData("Flower", flowerIsDown ? "DOWN" : "UP");
+        telemetry.addData("Right servo", "%.3f", flowerPos);
+        telemetry.addData("Left servo", "%.3f", flowerPos + flowerOffset);
+        telemetry.update();
+    }
+
+    // This routine drives the robot field relative
     private void driveFieldRelative(double forward, double right, double rotate) {
         // First, convert direction being asked to drive to polar coordinates
         double theta = Math.atan2(forward, right);
@@ -174,8 +186,6 @@ public class motor_test extends OpMode {
 
     // Thanks to FTC16072 for sharing this code!!
     public void drive(double forward, double right, double rotate) {
-        // This calculates the power needed for each wheel based on the amount of forward,
-        // strafe right, and rotate
         double frontLeftPower = forward + right + rotate;
         double frontRightPower = forward - right - rotate;
         double backRightPower = forward + right - rotate;
@@ -184,17 +194,12 @@ public class motor_test extends OpMode {
         double maxPower = 1.0;
         double maxSpeed = 0.8;  // make this slower for outreaches
 
-        // This is needed to make sure we don't pass > 1.0 to any wheel
-        // It allows us to keep all of the motors in proportion to what they should
-        // be and not get clipped
+        // Keep all wheel powers in proportion and never above 1.0
         maxPower = Math.max(maxPower, Math.abs(frontLeftPower));
         maxPower = Math.max(maxPower, Math.abs(frontRightPower));
         maxPower = Math.max(maxPower, Math.abs(backRightPower));
         maxPower = Math.max(maxPower, Math.abs(backLeftPower));
 
-        // We multiply by maxSpeed so that it can be set lower for outreaches
-        // When a young child is driving the robot, we may not want to allow full
-        // speed.
         frontLeftDrive.setPower(maxSpeed * (frontLeftPower / maxPower));
         frontRightDrive.setPower(maxSpeed * (frontRightPower / maxPower));
         backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
